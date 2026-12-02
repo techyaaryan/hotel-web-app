@@ -37,6 +37,7 @@ export function initStayPilot() {
       id: 'U101',
       name: 'Aaryan Shende',
       email: 'aaryan@staymatch.com',
+      password: 'aaryan123',
       phone: '9876543210',
       is_premier: true,
       visit_count: 5,
@@ -47,6 +48,7 @@ export function initStayPilot() {
       id: 'U102',
       name: 'Priya Sharma',
       email: 'priya@staymatch.com',
+      password: 'priya123',
       phone: '9823456789',
       is_premier: true,
       visit_count: 4,
@@ -57,6 +59,7 @@ export function initStayPilot() {
       id: 'U103',
       name: 'Neha Kapoor',
       email: 'neha@staymatch.com',
+      password: 'neha123',
       phone: '9811223344',
       is_premier: true,
       visit_count: 6,
@@ -67,6 +70,7 @@ export function initStayPilot() {
       id: 'U104',
       name: 'Rohan Verma',
       email: 'rohan@staymatch.com',
+      password: 'rohan123',
       phone: '9899887766',
       is_premier: false,
       visit_count: 1,
@@ -141,6 +145,12 @@ export function initStayPilot() {
       }));
     }
     if (!Array.isArray(db?.users) || !db.users.length) db.users = structuredClone(seedUsers);
+    else {
+      db.users = db.users.map((u) => {
+        const seeded = seedUsers.find((s) => s.email === u.email);
+        return u.password ? u : { ...u, password: seeded?.password || 'user123' };
+      });
+    }
     if (!Array.isArray(db?.queue)) db.queue = structuredClone(seedQueue);
   } catch {
     db = seed();
@@ -384,7 +394,7 @@ export function initStayPilot() {
       customerPage === 'rewards'
         ? `${currentUser
             ? `<div class="banner"><div><b>👑 ${esc(currentUser.name)} · ${currentUser.is_premier ? 'Premier Member' : 'Standard Member'}</b><div class="muted">${esc(currentUser.email)} · ${currentUser.visit_count} stays · <b>${currentUser.rewardPoints} Reward Points</b></div></div>${currentUser.is_premier ? '<span class="status">Priority Check-in Active</span>' : '<span class="status pending">Book 3 stays to unlock Premier</span>'}</div><div class="panel" style="margin-bottom:16px"><h3>Your Complimentary Perks</h3>${currentUser.complimentary_perks?.length ? `<div class="amenities">${currentUser.complimentary_perks.map((p) => `<span>${esc(p)}</span>`).join('')}</div>` : '<p class="muted">Complete 3 stays or request Premier upgrade from Admin to unlock complimentary breakfast, welcome drinks, and late checkout.</p>'}</div>`
-            : `<div class="banner"><div><b>👑 Unlock Premier Member Rewards</b><div class="muted">Sign in as a Premier Member (e.g. aaryan@staymatch.com) to view your points, complimentary perks, and priority check-in queue.</div></div><button class="primary" onclick="quickPremierLogin()">Sign in as Premier (Aaryan)</button></div>`}<div class="panel"><h3>Priority Check-in Queue (${myQueue.length})</h3>${myQueue.map((q) => `<div class="banner" style="background:white"><div><b>${q.is_premier ? '👑 ' : ''}${esc(q.guest)}</b> · ${esc(q.hotelName)}<div class="muted">${esc(q.roomName)} · Added ${esc(q.createdAt)}</div></div><div>${q.is_premier ? '<span class="status">Premier Priority</span> ' : ''}${status(q.status)}</div></div>`).join('') || '<p class="muted">No active check-in queue entries.</p>'}</div>`
+            : `<div class="banner"><div><b>👑 Unlock Premier Member Rewards</b><div class="muted">Sign in to view your reward points, complimentary perks, and priority check-in queue.</div></div><button class="primary" onclick="switchMode('userLogin')">Sign in</button></div>`}<div class="panel"><h3>Priority Check-in Queue (${myQueue.length})</h3>${myQueue.map((q) => `<div class="banner" style="background:white"><div><b>${q.is_premier ? '👑 ' : ''}${esc(q.guest)}</b> · ${esc(q.hotelName)}<div class="muted">${esc(q.roomName)} · Added ${esc(q.createdAt)}</div></div><div>${q.is_premier ? '<span class="status">Premier Priority</span> ' : ''}${status(q.status)}</div></div>`).join('') || '<p class="muted">No active check-in queue entries.</p>'}</div>`
         : customerPage === 'trips'
         ? myBookings
             .map(
@@ -1043,17 +1053,44 @@ export function initStayPilot() {
   }
 
   function renderLogin(admin) {
-    $('app').innerHTML = `<main class="login"><section class="loginaside"><div class="brand">staymatch.</div><div class="eyebrow">${admin ? 'ADMIN WORKSPACE' : 'YOUR NEXT JOURNEY'}</div><h1>${admin ? 'Manage every stay with confidence.' : 'Your favourite stays, all in one place.'}</h1><p>${admin ? 'Manage hotel listings, room inventory and reservations.' : 'Save properties and keep your upcoming trips together.'}</p><button style="align-self:flex-start" onclick="switchMode('${admin ? 'admin' : 'customer'}')">← ${admin ? 'Back to admin panel' : 'Continue exploring'}</button></section><section class="loginbody"><div class="loginform"><small>${admin ? 'ADMINISTRATOR ACCESS' : 'CUSTOMER ACCOUNT'}</small><h1>${admin ? 'Admin sign in' : 'Welcome back'}</h1><p class="muted">${admin ? 'Sign in to your management workspace.' : 'Sign in to personalize your stay.'}</p><form onsubmit="loginSubmit(event,${admin})"><label>${admin ? 'Admin email' : 'Email address'}<input name="email" type="email" required placeholder="${admin ? 'admin@example.com' : 'you@example.com'}" autocomplete="email"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter any demo password"></label><label style="font-weight:400"><input type="checkbox" onchange="this.form.password.type=this.checked?'text':'password'"> Show password</label><button class="primary">${admin ? 'Sign in as administrator' : 'Sign in'}</button><div class="notice">Optional UI demo. Any valid email and non-empty password works; passwords are not stored. This is not secure authentication.</div>${!admin ? `<button type="button" onclick="quickPremierLogin()">👑 Demo Premier Sign in (Aaryan)</button>` : ''}${admin ? `<button type="button" onclick="switchMode('userLogin')">Customer sign in</button>` : ''}<button type="button" class="link" onclick="switchMode('${admin ? 'admin' : 'customer'}')">Skip sign in</button></form></div></section></main>`;
+    $('app').innerHTML = `<main class="login"><section class="loginaside"><div class="brand">staymatch.</div><div class="eyebrow">${admin ? 'ADMIN WORKSPACE' : 'YOUR NEXT JOURNEY'}</div><h1>${admin ? 'Manage every stay with confidence.' : 'Your favourite stays, all in one place.'}</h1><p>${admin ? 'Manage hotel listings, room inventory and reservations.' : 'Save properties and keep your upcoming trips together.'}</p><button style="align-self:flex-start" onclick="switchMode('${admin ? 'admin' : 'customer'}')">← ${admin ? 'Back to admin panel' : 'Continue exploring'}</button></section><section class="loginbody"><div class="loginform"><small>${admin ? 'ADMINISTRATOR ACCESS' : 'CUSTOMER ACCOUNT'}</small><h1>${admin ? 'Admin sign in' : 'Welcome back'}</h1><p class="muted">${admin ? 'Sign in to your management workspace.' : 'Sign in to personalize your stay.'}</p><form onsubmit="loginSubmit(event,${admin})"><label>${admin ? 'Admin email' : 'Email address'}<input name="email" type="email" required placeholder="${admin ? 'admin@staymatch.com' : 'you@example.com'}" autocomplete="email"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter your password"></label><label style="font-weight:400"><input type="checkbox" onchange="this.form.password.type=this.checked?'text':'password'"> Show password</label><button class="primary">${admin ? 'Sign in as administrator' : 'Sign in'}</button><button type="button" class="link" onclick="switchMode('${admin ? 'admin' : 'customer'}')">Skip sign in</button></form></div></section></main>`;
   }
 
   function loginSubmit(e, admin) {
     e.preventDefault();
     const f = e.currentTarget;
     const email = f.email.value.trim().toLowerCase();
-    const p = { email, name: email.split('@')[0] };
-    if (admin) adminProfile = p;
-    else profile = p;
-    switchMode(admin ? 'admin' : 'customer');
+    const password = f.password.value;
+    if (admin) {
+      if (password !== 'admin123') {
+        return alert('Invalid admin password.');
+      }
+      adminProfile = { email, name: email.split('@')[0] };
+      return switchMode('admin');
+    }
+
+    const existing = db.users.find((u) => u.email === email);
+    if (existing) {
+      if (existing.password && existing.password !== password) {
+        return alert('Invalid email or password.');
+      }
+      profile = { email: existing.email, name: existing.name };
+    } else {
+      const newUser = {
+        id: id('U'),
+        name: email.split('@')[0],
+        email,
+        password,
+        phone: '',
+        is_premier: false,
+        visit_count: 0,
+        rewardPoints: 0,
+        complimentary_perks: [],
+      };
+      change((d) => d.users.push(newUser));
+      profile = { email: newUser.email, name: newUser.name };
+    }
+    switchMode('customer');
   }
 
   function adminSignOut() {
@@ -1061,18 +1098,10 @@ export function initStayPilot() {
     renderAdmin();
   }
 
-  function quickPremierLogin() {
-    const premier = db.users.find((u) => u.is_premier) || db.users[0];
-    profile = { email: premier.email, name: premier.name };
-    customerPage = 'rewards';
-    switchMode('customer');
-  }
-
   Object.assign(window, {
     togglePremier,
     grantPoints,
     serveQueueItem,
-    quickPremierLogin,
     money,
     closeDialog,
     switchMode,
