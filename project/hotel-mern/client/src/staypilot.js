@@ -26,6 +26,60 @@ export function initStayPilot() {
     ['Coastal Haven', 'Baga, Goa', 4100, 4.6, 4, 'Hotel', ['Pool', 'Wi-Fi', 'Parking'], 'Comfortable accommodation for family holidays.', '1520250497591-112f2f40a3f4'],
   ];
 
+  const defaultPerks = [
+    '☕ Complimentary Gourmet Breakfast',
+    '🍹 Welcome Drink & Fruit Basket',
+    '⚡ Premium High-Speed Wi-Fi',
+    '🕒 Complimentary Late Checkout (2 PM)',
+  ];
+  const seedUsers = [
+    {
+      id: 'U101',
+      name: 'Aaryan Shende',
+      email: 'aaryan@staymatch.com',
+      phone: '9876543210',
+      is_premier: true,
+      visit_count: 5,
+      rewardPoints: 2450,
+      complimentary_perks: [...defaultPerks],
+    },
+    {
+      id: 'U102',
+      name: 'Priya Sharma',
+      email: 'priya@staymatch.com',
+      phone: '9823456789',
+      is_premier: true,
+      visit_count: 4,
+      rewardPoints: 1800,
+      complimentary_perks: ['☕ Complimentary Gourmet Breakfast', '💆 20% Off Spa & Wellness', '⚡ Premium High-Speed Wi-Fi'],
+    },
+    {
+      id: 'U103',
+      name: 'Neha Kapoor',
+      email: 'neha@staymatch.com',
+      phone: '9811223344',
+      is_premier: true,
+      visit_count: 6,
+      rewardPoints: 3100,
+      complimentary_perks: [...defaultPerks, '🚗 Complimentary Airport Transfer'],
+    },
+    {
+      id: 'U104',
+      name: 'Rohan Verma',
+      email: 'rohan@staymatch.com',
+      phone: '9899887766',
+      is_premier: false,
+      visit_count: 1,
+      rewardPoints: 300,
+      complimentary_perks: [],
+    },
+  ];
+  const seedQueue = [
+    { id: 'Q101', guest: 'Aaryan Shende', email: 'aaryan@staymatch.com', hotelName: 'The Palm House', roomName: 'Family suite', is_premier: true, status: 'Waiting', createdAt: '10:15 AM' },
+    { id: 'Q102', guest: 'Rohan Verma', email: 'rohan@staymatch.com', hotelName: 'Casa Verde Retreat', roomName: 'Deluxe room', is_premier: false, status: 'Waiting', createdAt: '10:22 AM' },
+    { id: 'Q103', guest: 'Priya Sharma', email: 'priya@staymatch.com', hotelName: 'The Ivory Suites', roomName: 'Deluxe room', is_premier: true, status: 'Waiting', createdAt: '10:30 AM' },
+  ];
+
   function seed() {
     const hotels = seedHotels.map((a, i) => ({
       id: 'H' + (101 + i),
@@ -66,6 +120,8 @@ export function initStayPilot() {
       ]),
       bookings: [],
       saved: [],
+      users: structuredClone(seedUsers),
+      queue: structuredClone(seedQueue),
     };
   }
 
@@ -84,6 +140,8 @@ export function initStayPilot() {
         photos: r.photos?.length ? r.photos.map((p) => (p === brokenSeedPhoto ? fallbackRoomPhoto : p)) : [fallbackRoomPhoto],
       }));
     }
+    if (!Array.isArray(db?.users) || !db.users.length) db.users = structuredClone(seedUsers);
+    if (!Array.isArray(db?.queue)) db.queue = structuredClone(seedQueue);
   } catch {
     db = seed();
   }
@@ -313,6 +371,8 @@ export function initStayPilot() {
     const max = Math.max(15000, ...db.rooms.map((r) => r.price), filters.budget);
     const categories = ['All stays', ...types, 'Budget stays', 'Luxury'];
     const myBookings = db.bookings.filter((b) => b.source === 'customer' && (!profile || b.email === profile.email));
+    const currentUser = profile ? db.users.find((u) => u.email === profile.email) : null;
+    const myQueue = db.queue.filter((q) => !profile || q.email === profile.email);
     const recommendedList = [...db.hotels]
       .filter((h) => h.status === 'Active' && matchingRooms(h).length)
       .sort((a, b) => score(b) - score(a))
@@ -320,8 +380,12 @@ export function initStayPilot() {
     const hotelCard = (h, i, showTag = true) =>
       `<article class="hotel" style="cursor:pointer" onclick="detail('${h.id}')"><div class="photo">${photoMarkup(h.photos?.[0])}${showTag ? `<span class="tag">${filters.sort === 'Recommended' && i === 0 ? 'Top match' : fromPrice(h) < 4000 ? 'Best value' : h.stars === 5 ? 'Premium stay' : 'Guest favourite'}</span>` : `<span class="tag">✧ Recommended</span>`}<button class="heart" onclick="event.stopPropagation();saveHotel('${h.id}')" aria-label="Save hotel">${db.saved.includes(h.id) ? '♥' : '♡'}</button></div><div class="info"><div class="rating">★ ${h.rating.toFixed(1)} · ${h.stars}-star ${esc(h.type)}</div><h3>${esc(h.name)}</h3><div class="muted">⌖ ${esc(h.location)}</div><div class="amenities">${h.amenities.map((a) => `<span>${esc(a)}</span>`).join('')}</div><div class="reason">✓ ${h.rating >= 4.5 ? 'Highly rated by guests.' : 'Matches your selected filters.'} ${fromPrice(h) < 4000 ? 'Great nightly value.' : ''}</div><div class="price"><div><strong>${money(fromPrice(h))}</strong><small> / night</small></div><button onclick="event.stopPropagation();detail('${h.id}')">View stay</button></div><label class="muted" onclick="event.stopPropagation()"><input type="checkbox" ${compare.has(h.id) ? 'checked' : ''} onchange="toggleCompare('${h.id}')"> Add to compare</label></div></article>`;
 
-    $('app').innerHTML = `<header class="topnav"><a class="brand" href="#" onclick="customerView('explore');return false">staypilot<span>.</span></a><div class="navlinks"><button class="link ${customerPage === 'explore' ? 'active' : ''}" onclick="customerView('explore')">Explore</button><button class="link ${customerPage === 'saved' ? 'active' : ''}" onclick="customerView('saved')">♡ Saved (${db.saved.length})</button><button class="link ${customerPage === 'trips' ? 'active' : ''}" onclick="customerView('trips')">My trips</button></div><div class="actions"><button onclick="switchMode('admin')">Admin panel ↗</button><button class="primary" onclick="${profile ? 'userSignOut()' : "switchMode('userLogin')"}">${profile ? 'Sign out' : 'Sign in'}</button></div></header><section class="hero"><div class="eyebrow">The art of staying well</div><h1>Somewhere wonderful<br>is waiting for you.</h1><p>Discover exceptional stays, thoughtfully selected for your next journey.</p></section><form class="searchbar" onsubmit="searchSubmit(event)"><label><small>Destination</small><input name="destination" value="${esc(search.destination)}" placeholder="City or hotel"></label><label><small>Check-in</small><input type="date" name="checkin" min="${dateToday()}" value="${search.checkin}"></label><label><small>Check-out</small><input type="date" name="checkout" min="${dateToday()}" value="${search.checkout}"></label><label><small>Guests</small><select name="guests">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}" ${n === search.guests ? 'selected' : ''}>${n} guest${n === 1 ? '' : 's'}</option>`).join('')}</select></label><label><small>Rooms</small><select name="rooms">${[1, 2, 3, 4].map((n) => `<option ${n === search.rooms ? 'selected' : ''}>${n}</option>`).join('')}</select></label><button class="primary">Search stays</button></form><main class="wrap"><div class="heading"><div><small>Explore / ${esc(search.destination || 'All destinations')}</small><h2>${customerPage === 'saved' ? 'Your saved stays' : customerPage === 'trips' ? 'Your trips' : 'Find your perfect stay'}</h2><span class="muted">${customerPage === 'trips' ? myBookings.length + ' reservations' : list.length + ' matching properties'}</span></div>${customerPage === 'trips' ? '' : `<select aria-label="Sort hotels" onchange="setFilter('sort',this.value)">${['Recommended', 'Price: low to high', 'Price: high to low', 'Guest rating'].map((x) => `<option ${x === filters.sort ? 'selected' : ''}>${x}</option>`).join('')}</select>`}</div>${
-      customerPage === 'trips'
+    $('app').innerHTML = `<header class="topnav"><a class="brand" href="#" onclick="customerView('explore');return false">staymatch<span>.</span></a><div class="navlinks"><button class="link ${customerPage === 'explore' ? 'active' : ''}" onclick="customerView('explore')">Explore</button><button class="link ${customerPage === 'saved' ? 'active' : ''}" onclick="customerView('saved')">♡ Saved (${db.saved.length})</button><button class="link ${customerPage === 'trips' ? 'active' : ''}" onclick="customerView('trips')">My trips</button><button class="link ${customerPage === 'rewards' ? 'active' : ''}" onclick="customerView('rewards')">👑 Rewards</button></div><div class="actions">${currentUser?.is_premier ? `<span class="status">👑 Premier · ${currentUser.rewardPoints} pts</span>` : ''}<button class="primary" onclick="${profile ? 'userSignOut()' : "switchMode('userLogin')"}">${profile ? 'Sign out' : 'Sign in'}</button></div></header><section class="hero"><div class="eyebrow">The art of staying well</div><h1>Somewhere wonderful<br>is waiting for you.</h1><p>Discover exceptional stays, thoughtfully selected for your next journey.</p></section><form class="searchbar" onsubmit="searchSubmit(event)"><label><small>Destination</small><input name="destination" value="${esc(search.destination)}" placeholder="City or hotel"></label><label><small>Check-in</small><input type="date" name="checkin" min="${dateToday()}" value="${search.checkin}"></label><label><small>Check-out</small><input type="date" name="checkout" min="${dateToday()}" value="${search.checkout}"></label><label><small>Guests</small><select name="guests">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}" ${n === search.guests ? 'selected' : ''}>${n} guest${n === 1 ? '' : 's'}</option>`).join('')}</select></label><label><small>Rooms</small><select name="rooms">${[1, 2, 3, 4].map((n) => `<option ${n === search.rooms ? 'selected' : ''}>${n}</option>`).join('')}</select></label><button class="primary">Search stays</button></form><main class="wrap"><div class="heading"><div><small>Explore / ${esc(search.destination || 'All destinations')}</small><h2>${customerPage === 'saved' ? 'Your saved stays' : customerPage === 'trips' ? 'Your trips' : customerPage === 'rewards' ? 'Premier Rewards & Priority Queue' : 'Find your perfect stay'}</h2><span class="muted">${customerPage === 'trips' ? myBookings.length + ' reservations' : customerPage === 'rewards' ? 'Complimentary perks, points & priority check-in' : list.length + ' matching properties'}</span></div>${['trips', 'rewards'].includes(customerPage) ? '' : `<select aria-label="Sort hotels" onchange="setFilter('sort',this.value)">${['Recommended', 'Price: low to high', 'Price: high to low', 'Guest rating'].map((x) => `<option ${x === filters.sort ? 'selected' : ''}>${x}</option>`).join('')}</select>`}</div>${
+      customerPage === 'rewards'
+        ? `${currentUser
+            ? `<div class="banner"><div><b>👑 ${esc(currentUser.name)} · ${currentUser.is_premier ? 'Premier Member' : 'Standard Member'}</b><div class="muted">${esc(currentUser.email)} · ${currentUser.visit_count} stays · <b>${currentUser.rewardPoints} Reward Points</b></div></div>${currentUser.is_premier ? '<span class="status">Priority Check-in Active</span>' : '<span class="status pending">Book 3 stays to unlock Premier</span>'}</div><div class="panel" style="margin-bottom:16px"><h3>Your Complimentary Perks</h3>${currentUser.complimentary_perks?.length ? `<div class="amenities">${currentUser.complimentary_perks.map((p) => `<span>${esc(p)}</span>`).join('')}</div>` : '<p class="muted">Complete 3 stays or request Premier upgrade from Admin to unlock complimentary breakfast, welcome drinks, and late checkout.</p>'}</div>`
+            : `<div class="banner"><div><b>👑 Unlock Premier Member Rewards</b><div class="muted">Sign in as a Premier Member (e.g. aaryan@staymatch.com) to view your points, complimentary perks, and priority check-in queue.</div></div><button class="primary" onclick="quickPremierLogin()">Sign in as Premier (Aaryan)</button></div>`}<div class="panel"><h3>Priority Check-in Queue (${myQueue.length})</h3>${myQueue.map((q) => `<div class="banner" style="background:white"><div><b>${q.is_premier ? '👑 ' : ''}${esc(q.guest)}</b> · ${esc(q.hotelName)}<div class="muted">${esc(q.roomName)} · Added ${esc(q.createdAt)}</div></div><div>${q.is_premier ? '<span class="status">Premier Priority</span> ' : ''}${status(q.status)}</div></div>`).join('') || '<p class="muted">No active check-in queue entries.</p>'}</div>`
+        : customerPage === 'trips'
         ? myBookings
             .map(
               (b) =>
@@ -329,7 +393,7 @@ export function initStayPilot() {
             )
             .join('') || '<div class="empty">No trips yet. Your reservations will appear here.</div>'
         : `<div class="chips">${categories.map((c) => `<button class="${c === filters.category ? 'active' : ''}" onclick="setFilter('category','${c}')">${c}</button>`).join('')}</div><button class="mobile-admin" style="margin-bottom:12px" onclick="toggleFilterPanel()">Filters</button><div class="browse"><aside class="panel filters ${filterOpen ? 'open' : ''}"><div class="heading"><b>Filters</b><button class="link" onclick="resetFilters()">Reset</button></div><h4>Nightly budget</h4><b id="budgetText">Up to ${money(filters.budget)}</b><input type="range" min="0" max="${max}" step="100" value="${filters.budget}" oninput="document.getElementById('budgetText').textContent='Up to '+money(this.value)" onchange="setFilter('budget',+this.value)"><hr><h4>Hotel class</h4><select onchange="setFilter('stars',+this.value)">${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === filters.stars ? 'selected' : ''}>${n ? n + ' stars & above' : 'Any class'}</option>`).join('')}</select><hr><h4>Amenities</h4>${amenities.map((a) => `<label><input type="checkbox" ${filters.amenities.includes(a) ? 'checked' : ''} onchange="toggleAmenity('${a}',this.checked)"> ${a}</label>`).join('')}</aside><section>${compare.size ? `<div class="banner"><b>${compare.size} hotels selected</b><div class="actions"><button onclick="clearCompare()">Clear</button><button class="primary" onclick="compareHotels()" ${compare.size < 2 ? 'disabled' : ''}>Compare hotels</button></div></div>` : ''}<div class="grid">${list.map((h, i) => hotelCard(h, i, true)).join('') || '<div class="empty">No matching stays. Try another destination, dates or filters.</div>'}</div>${recommendedList.length ? `<div style="margin-top:28px"><div class="banner"><div><b>✧ Recommended for your stay</b><div class="muted">Ranked by guest rating, hotel class, value and your selected filters.</div></div><small>CURATED STAYS</small></div><div class="grid">${recommendedList.map((h, i) => hotelCard(h, i, false)).join('')}</div></div>` : ''}</section></div>`
-    }</main><footer>StayPilot · Local demo · No live hotel bookings or payments</footer>`;
+    }</main><footer>StayMatch · Local demo · Razorpay Test Mode enabled</footer>`;
   }
 
   function compareHotels() {
@@ -453,11 +517,13 @@ export function initStayPilot() {
     );
   }
 
+  const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+
   function checkout(rid) {
     const r = room(rid);
     const h = hotel(r.hotel);
     show(
-      `<h2>Complete your reservation</h2><p>${esc(h.name)} · ${esc(r.type)}</p><form id="checkout" onsubmit="submitBooking(event,'${rid}')" oninput="updateTotal('${rid}')"><label>Full name<input name="guest" required value="${esc(profile?.name || '')}"></label><label>Email<input name="email" type="email" required value="${esc(profile?.email || '')}"></label><div class="formgrid"><label>Check-in<input name="checkin" type="date" required min="${dateToday()}" value="${search.checkin}"></label><label>Check-out<input name="checkout" type="date" required min="${dateToday()}" value="${search.checkout}"></label><label>Guests<input name="guests" type="number" min="1" required value="${search.guests}"></label><label>Rooms<input name="rooms" type="number" min="1" required value="${search.rooms}"></label></div><label>Payment option<select name="paymentMethod"><option value="Pay at Hotel">Pay at Hotel (Pay on arrival)</option><option value="UPI / QR">UPI / QR (GPay, PhonePe, Paytm)</option><option value="Credit / Debit Card">Credit / Debit Card</option><option value="Net Banking">Net Banking</option></select></label><div class="banner"><b>Estimated total</b><b id="total">Select dates</b></div><div class="notice">Choose your preferred payment option. This creates a local pending reservation for admin review.</div><button class="primary">Confirm &amp; request reservation</button></form>`
+      `<h2>Complete your reservation</h2><p>${esc(h.name)} · ${esc(r.type)}</p><form id="checkout" onsubmit="submitBooking(event,'${rid}')" oninput="updateTotal('${rid}')"><label>Full name<input name="guest" required value="${esc(profile?.name || '')}"></label><label>Email<input name="email" type="email" required value="${esc(profile?.email || '')}"></label><div class="formgrid"><label>Check-in<input name="checkin" type="date" required min="${dateToday()}" value="${search.checkin}"></label><label>Check-out<input name="checkout" type="date" required min="${dateToday()}" value="${search.checkout}"></label><label>Guests<input name="guests" type="number" min="1" required value="${search.guests}"></label><label>Rooms<input name="rooms" type="number" min="1" required value="${search.rooms}"></label></div><label>Payment option<select name="paymentMethod"><option value="Razorpay Online">Razorpay Online (Test Mode — UPI / Card / NetBanking)</option><option value="Pay at Hotel">Pay at Hotel (Pay on arrival)</option></select></label><div class="banner"><b>Estimated total</b><b id="total">Select dates</b></div><div class="notice">Choose <b>Razorpay Online</b> to pay via Razorpay Test Mode, or <b>Pay at Hotel</b> to reserve now and pay on arrival.</div><button id="payBtn" class="primary">Proceed to payment</button></form>`
     );
     updateTotal(rid);
   }
@@ -469,7 +535,41 @@ export function initStayPilot() {
     $('total').textContent = n > 0 && +f.rooms.value > 0 ? money(n * r.price * +f.rooms.value) : 'Select valid dates';
   }
 
-  function submitBooking(e, rid) {
+  function recordBookingWithRewards(d, booking) {
+    d.bookings.push(booking);
+    let u = d.users.find((x) => x.email === booking.email);
+    if (!u) {
+      u = {
+        id: id('U'),
+        name: booking.guest,
+        email: booking.email,
+        phone: '',
+        is_premier: false,
+        visit_count: 0,
+        rewardPoints: 0,
+        complimentary_perks: [],
+      };
+      d.users.push(u);
+    }
+    u.visit_count += 1;
+    u.rewardPoints += 250;
+    if (u.visit_count >= 3 && !u.is_premier) {
+      u.is_premier = true;
+      u.complimentary_perks = [...defaultPerks];
+    }
+    d.queue.unshift({
+      id: id('Q'),
+      guest: booking.guest,
+      email: booking.email,
+      hotelName: booking.hotelName,
+      roomName: booking.roomName,
+      is_premier: !!u.is_premier,
+      status: 'Waiting',
+      createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    });
+  }
+
+  async function submitBooking(e, rid) {
     e.preventDefault();
     const f = e.currentTarget;
     const r = room(rid);
@@ -481,6 +581,9 @@ export function initStayPilot() {
     if (!validDates(a, b) || a < dateToday() || g > r.capacity * q || q > availability(r, a, b) || h.status !== 'Active') {
       return alert('Please check dates, guest capacity and available room inventory.');
     }
+
+    const totalAmount = nights(a, b) * r.price * q;
+    const paymentMethod = f.paymentMethod?.value || 'Pay at Hotel';
     const booking = {
       id: id('B'),
       hotel: h.id,
@@ -493,15 +596,96 @@ export function initStayPilot() {
       checkout: b,
       rooms: q,
       guests: g,
-      total: nights(a, b) * r.price * q,
-      paymentMethod: f.paymentMethod?.value || 'Pay at Hotel',
+      total: totalAmount,
+      paymentMethod,
+      paymentStatus: 'Pending',
       status: 'Pending',
       source: 'customer',
     };
-    if (change((d) => d.bookings.push(booking))) {
+
+    if (paymentMethod === 'Razorpay Online') {
+      const btn = $('payBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Opening Razorpay...';
+      }
+      try {
+        if (!window.Razorpay) {
+          throw new Error('Razorpay checkout script failed to load. Check your internet connection.');
+        }
+        const [keyRes, orderRes] = await Promise.all([
+          fetch(`${apiBase}/payments/key`),
+          fetch(`${apiBase}/payments/order`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              amount: totalAmount,
+              currency: 'INR',
+              receipt: booking.id,
+              notes: { hotel: h.name, room: r.type, guest: booking.guest },
+            }),
+          }),
+        ]);
+        const keyData = await keyRes.json();
+        const orderData = await orderRes.json();
+        if (!keyRes.ok || !keyData.keyId) throw new Error(keyData.error || 'Could not load Razorpay key.');
+        if (!orderRes.ok || !orderData.id) throw new Error(orderData.error || 'Could not create Razorpay order.');
+
+        closeDialog();
+
+        const rzp = new window.Razorpay({
+          key: keyData.keyId,
+          amount: orderData.amount,
+          currency: orderData.currency,
+          name: 'StayMatch',
+          description: `${h.name} · ${r.type}`,
+          order_id: orderData.id,
+          prefill: { name: booking.guest, email: booking.email },
+          theme: { color: '#17634d' },
+          handler: async (resp) => {
+            try {
+              const verifyRes = await fetch(`${apiBase}/payments/verify`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(resp),
+              });
+              const verifyData = await verifyRes.json();
+              if (!verifyRes.ok || !verifyData.verified) {
+                return alert(verifyData.error || 'Payment verification failed.');
+              }
+              booking.status = 'Confirmed';
+              booking.paymentStatus = 'Paid (Test)';
+              booking.paymentId = resp.razorpay_payment_id;
+              booking.orderId = resp.razorpay_order_id;
+              if (change((d) => recordBookingWithRewards(d, booking))) {
+                renderCustomer();
+                show(
+                  `<h2>Payment successful ✓</h2><p>Reference: <b>${esc(booking.id)}</b></p><p>Payment ID: <b>${esc(booking.paymentId)}</b></p><p>Status: <b>Confirmed</b> (${esc(booking.paymentStatus)}) · <b>+250 Reward Points earned!</b></p><button class="primary" onclick="closeDialog();customerView('trips')">View my trips</button>`
+                );
+              }
+            } catch (err) {
+              alert('Payment verification error: ' + err.message);
+            }
+          },
+        });
+        rzp.on('payment.failed', (resp) => {
+          alert('Payment failed: ' + (resp?.error?.description || 'Please try again.'));
+        });
+        rzp.open();
+        return;
+      } catch (err) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Proceed to payment';
+        }
+        return alert(err.message);
+      }
+    }
+
+    if (change((d) => recordBookingWithRewards(d, booking))) {
       renderCustomer();
       show(
-        `<h2>Reservation requested ✓</h2><p>Reference: ${esc(booking.id)}</p><p>Payment option: <b>${esc(booking.paymentMethod)}</b></p><p>Your request is visible in the admin booking dashboard. Status: Pending.</p><button class="primary" onclick="closeDialog();customerView('trips')">View my trips</button>`
+        `<h2>Reservation requested ✓</h2><p>Reference: ${esc(booking.id)}</p><p>Payment option: <b>${esc(booking.paymentMethod)}</b> · <b>+250 Reward Points earned!</b></p><p>Your request is visible in the admin booking dashboard. Status: Pending.</p><button class="primary" onclick="closeDialog();customerView('trips')">View my trips</button>`
       );
     }
   }
@@ -523,11 +707,63 @@ export function initStayPilot() {
     renderAdmin();
   }
 
+  function togglePremier(uid) {
+    if (change((d) => {
+      const u = d.users.find((x) => x.id === uid);
+      if (!u) return;
+      u.is_premier = !u.is_premier;
+      u.complimentary_perks = u.is_premier ? [...defaultPerks] : [];
+      d.queue.forEach((q) => {
+        if (q.email === u.email) q.is_premier = u.is_premier;
+      });
+    })) renderAdmin();
+  }
+
+  function grantPoints(uid, pts = 250) {
+    if (change((d) => {
+      const u = d.users.find((x) => x.id === uid);
+      if (u) u.rewardPoints += pts;
+    })) renderAdmin();
+  }
+
+  function serveQueueItem(qid) {
+    if (change((d) => {
+      const q = d.queue.find((x) => x.id === qid);
+      if (q) q.status = q.status === 'Waiting' ? 'Checked In' : 'Waiting';
+    })) renderAdmin();
+  }
+
   function renderAdmin() {
-    const pages = ['Dashboard', 'Hotels', 'Rooms', 'Bookings'];
-    $('app').innerHTML = `<div class="admin"><aside class="sidebar"><div class="brand">staypilot.</div><div class="eyebrow">ADMIN WORKSPACE</div>${pages
-      .map((p, i) => `<button class="${p === adminPage ? 'active' : ''}" onclick="adminGo('${p}')">${['▦', '▤', '▣', '▧'][i]} &nbsp; ${p}</button>`)
-      .join('')}<div class="bottom"><button onclick="switchMode('customer')">↗ Customer website</button><button onclick="${adminProfile ? 'adminSignOut()' : "switchMode('adminLogin')"}">${adminProfile ? 'Sign out' : 'Admin sign in'}</button><small style="color:#afcbbd">Local demo · Direct access</small></div></aside><section><header class="adminheader"><span class="muted">Workspace / ${adminPage}</span><span>◉ &nbsp; ${esc(adminProfile?.name || 'Administrator')}</span></header><main class="admincontent"><div class="heading"><div><h1>${adminPage === 'Dashboard' ? 'Dashboard overview' : adminPage}</h1><div class="muted">${adminPage === 'Dashboard' ? 'Monitor your hotel booking operations.' : 'Manage your ' + adminPage.toLowerCase() + ' from one place.'}</div></div>${['Hotels', 'Rooms'].includes(adminPage) ? `<button class="primary" onclick="editRecord('${adminPage.toLowerCase()}')">＋ Add ${adminPage === 'Hotels' ? 'hotel' : 'room'}</button>` : ''}</div><div id="adminSection"></div></main></section></div>`;
+    const pages = ['Dashboard', 'Hotels', 'Rooms', 'Bookings', 'Priority Queue'];
+    $('app').innerHTML = `<div class="admin"><aside class="sidebar"><div class="brand">staymatch.</div><div class="eyebrow">ADMIN WORKSPACE</div>${pages
+      .map((p, i) => `<button class="${p === adminPage ? 'active' : ''}" onclick="adminGo('${p}')">${['▦', '▤', '▣', '▧', '👑'][i]} &nbsp; ${p}</button>`)
+      .join('')}</aside><section><header class="adminheader"><span class="muted">Workspace / ${adminPage}</span><span>◉ &nbsp; ${esc(adminProfile?.name || 'Administrator')}</span></header><main class="admincontent"><div class="heading"><div><h1>${adminPage === 'Dashboard' ? 'Dashboard overview' : adminPage}</h1><div class="muted">${adminPage === 'Dashboard' ? 'Monitor your hotel booking operations.' : 'Manage your ' + adminPage.toLowerCase() + ' from one place.'}</div></div>${['Hotels', 'Rooms'].includes(adminPage) ? `<button class="primary" onclick="editRecord('${adminPage.toLowerCase()}')">＋ Add ${adminPage === 'Hotels' ? 'hotel' : 'room'}</button>` : ''}</div><div id="adminSection"></div></main></section></div>`;
+
+    if (adminPage === 'Priority Queue') {
+      const sortedQueue = [...db.queue].sort((a, b) => Number(b.is_premier) - Number(a.is_premier));
+      $('adminSection').innerHTML = `<div class="notice" style="margin-bottom:16px">👑 <b>Premier Priority Queue</b> — Premier guests are automatically placed at the top of the check-in queue and receive complimentary perks.</div><div class="panel" style="margin-bottom:18px"><h3>Check-in Priority Queue (${sortedQueue.length})</h3>${table(
+        ['Guest', 'Hotel / Room', 'Priority Tier', 'Time', 'Status', 'Action'],
+        sortedQueue.map((q) => [
+          `<b>${esc(q.guest)}</b><div class="muted">${esc(q.email)}</div>`,
+          `<b>${esc(q.hotelName)}</b><div class="muted">${esc(q.roomName)}</div>`,
+          q.is_premier ? '<span class="status">👑 Premier Priority</span>' : '<span class="status pending">Standard</span>',
+          esc(q.createdAt),
+          status(q.status === 'Checked In' ? 'Confirmed' : 'Pending'),
+          `<button onclick="serveQueueItem('${q.id}')">${q.status === 'Waiting' ? 'Check In' : 'Re-queue'}</button>`,
+        ])
+      )}</div><div class="panel"><h3>Premier Users &amp; Rewards (${db.users.length})</h3>${table(
+        ['Member', 'Visits', 'Reward Points', 'Tier', 'Complimentary Perks', 'Actions'],
+        db.users.map((u) => [
+          `<b>${esc(u.name)}</b><div class="muted">${esc(u.email)}</div>`,
+          u.visit_count,
+          `<b>${u.rewardPoints} pts</b>`,
+          u.is_premier ? '<span class="status">👑 Premier</span>' : '<span class="status pending">Standard</span>',
+          u.complimentary_perks?.length ? `<small>${u.complimentary_perks.map((p) => esc(p)).join(' · ')}</small>` : '<span class="muted">None</span>',
+          `<button onclick="togglePremier('${u.id}')">${u.is_premier ? 'Remove Premier' : 'Make Premier'}</button> <button onclick="grantPoints('${u.id}',250)">+250 pts</button>`,
+        ])
+      )}</div>`;
+      return;
+    }
 
     if (adminPage === 'Dashboard') {
       const stats = [
@@ -807,7 +1043,7 @@ export function initStayPilot() {
   }
 
   function renderLogin(admin) {
-    $('app').innerHTML = `<main class="login"><section class="loginaside"><div class="brand">staypilot.</div><div class="eyebrow">${admin ? 'ADMIN WORKSPACE' : 'YOUR NEXT JOURNEY'}</div><h1>${admin ? 'Manage every stay with confidence.' : 'Your favourite stays, all in one place.'}</h1><p>${admin ? 'Manage hotel listings, room inventory and reservations.' : 'Save properties and keep your upcoming trips together.'}</p><button style="align-self:flex-start" onclick="switchMode('${admin ? 'admin' : 'customer'}')">← ${admin ? 'Back to admin panel' : 'Continue exploring'}</button></section><section class="loginbody"><div class="loginform"><small>${admin ? 'ADMINISTRATOR ACCESS' : 'CUSTOMER ACCOUNT'}</small><h1>${admin ? 'Admin sign in' : 'Welcome back'}</h1><p class="muted">${admin ? 'Sign in to your management workspace.' : 'Sign in to personalize your stay.'}</p><form onsubmit="loginSubmit(event,${admin})"><label>${admin ? 'Admin email' : 'Email address'}<input name="email" type="email" required placeholder="${admin ? 'admin@example.com' : 'you@example.com'}" autocomplete="email"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter any demo password"></label><label style="font-weight:400"><input type="checkbox" onchange="this.form.password.type=this.checked?'text':'password'"> Show password</label><button class="primary">${admin ? 'Sign in as administrator' : 'Sign in'}</button><div class="notice">Optional UI demo. Any valid email and non-empty password works; passwords are not stored. This is not secure authentication.</div><button type="button" onclick="switchMode('${admin ? 'userLogin' : 'adminLogin'}')">${admin ? 'Customer sign in' : 'Administrator sign in'}</button><button type="button" class="link" onclick="switchMode('${admin ? 'admin' : 'customer'}')">Skip sign in</button></form></div></section></main>`;
+    $('app').innerHTML = `<main class="login"><section class="loginaside"><div class="brand">staymatch.</div><div class="eyebrow">${admin ? 'ADMIN WORKSPACE' : 'YOUR NEXT JOURNEY'}</div><h1>${admin ? 'Manage every stay with confidence.' : 'Your favourite stays, all in one place.'}</h1><p>${admin ? 'Manage hotel listings, room inventory and reservations.' : 'Save properties and keep your upcoming trips together.'}</p><button style="align-self:flex-start" onclick="switchMode('${admin ? 'admin' : 'customer'}')">← ${admin ? 'Back to admin panel' : 'Continue exploring'}</button></section><section class="loginbody"><div class="loginform"><small>${admin ? 'ADMINISTRATOR ACCESS' : 'CUSTOMER ACCOUNT'}</small><h1>${admin ? 'Admin sign in' : 'Welcome back'}</h1><p class="muted">${admin ? 'Sign in to your management workspace.' : 'Sign in to personalize your stay.'}</p><form onsubmit="loginSubmit(event,${admin})"><label>${admin ? 'Admin email' : 'Email address'}<input name="email" type="email" required placeholder="${admin ? 'admin@example.com' : 'you@example.com'}" autocomplete="email"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter any demo password"></label><label style="font-weight:400"><input type="checkbox" onchange="this.form.password.type=this.checked?'text':'password'"> Show password</label><button class="primary">${admin ? 'Sign in as administrator' : 'Sign in'}</button><div class="notice">Optional UI demo. Any valid email and non-empty password works; passwords are not stored. This is not secure authentication.</div>${!admin ? `<button type="button" onclick="quickPremierLogin()">👑 Demo Premier Sign in (Aaryan)</button>` : ''}${admin ? `<button type="button" onclick="switchMode('userLogin')">Customer sign in</button>` : ''}<button type="button" class="link" onclick="switchMode('${admin ? 'admin' : 'customer'}')">Skip sign in</button></form></div></section></main>`;
   }
 
   function loginSubmit(e, admin) {
@@ -825,7 +1061,18 @@ export function initStayPilot() {
     renderAdmin();
   }
 
+  function quickPremierLogin() {
+    const premier = db.users.find((u) => u.is_premier) || db.users[0];
+    profile = { email: premier.email, name: premier.name };
+    customerPage = 'rewards';
+    switchMode('customer');
+  }
+
   Object.assign(window, {
+    togglePremier,
+    grantPoints,
+    serveQueueItem,
+    quickPremierLogin,
     money,
     closeDialog,
     switchMode,
