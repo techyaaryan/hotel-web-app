@@ -57,6 +57,7 @@ app.use('/api/bookings', require('./routes/bookings'));
 app.use('/api/queue', require('./routes/queue'));
 app.use('/api/invoices', require('./routes/invoices'));
 app.use('/api/payments', require('./routes/payments'));
+app.use('/api/state', require('./routes/state'));
 
 if (!process.env.VERCEL) {
   connectDB()

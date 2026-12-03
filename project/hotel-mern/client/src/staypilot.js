@@ -153,7 +153,59 @@ export function initStayPilot() {
     db = seed();
   }
 
-  function commit(next) {
+  const isLocalHost = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const apiBase = import.meta.env.VITE_API_URL || (isLocalHost ? 'http://localhost:5001/api' : 'https://hotel-web-app-rho.vercel.app/api');
+
+  async function pushToServer(next) {
+    try {
+      await fetch(`${apiBase}/state`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          hotels: next.hotels,
+          rooms: next.rooms,
+          bookings: next.bookings,
+          users: next.users,
+        }),
+      });
+    } catch {
+      // ignore offline/network errors; localStorage still holds state
+    }
+  }
+
+  let syncing = false;
+  async function syncFromServer() {
+    if (syncing) return;
+    syncing = true;
+    try {
+      const res = await fetch(`${apiBase}/state`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.empty) {
+        await pushToServer(db);
+        return;
+      }
+      const next = {
+        ...db,
+        hotels: Array.isArray(data.hotels) && data.hotels.length ? data.hotels : db.hotels,
+        rooms: Array.isArray(data.rooms) && data.rooms.length ? data.rooms : db.rooms,
+        bookings: Array.isArray(data.bookings) ? data.bookings : db.bookings,
+        users: Array.isArray(data.users) && data.users.length ? data.users : db.users,
+      };
+      const prevSig = JSON.stringify([db.hotels, db.rooms, db.bookings, db.users]);
+      const nextSig = JSON.stringify([next.hotels, next.rooms, next.bookings, next.users]);
+      if (prevSig !== nextSig && !$('dialog')?.open) {
+        commit(next, false);
+        render();
+      }
+    } catch {
+      // ignore offline/network errors
+    } finally {
+      syncing = false;
+    }
+  }
+
+  function commit(next, syncRemote = true) {
     try {
       localStorage.setItem(key, JSON.stringify(next));
     } catch {
@@ -161,6 +213,7 @@ export function initStayPilot() {
       return false;
     }
     db = next;
+    if (syncRemote) pushToServer(next);
     return true;
   }
 
@@ -521,9 +574,6 @@ export function initStayPilot() {
       true
     );
   }
-
-  const isLocalHost = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
-  const apiBase = import.meta.env.VITE_API_URL || (isLocalHost ? 'http://localhost:5001/api' : 'https://hotel-web-app-rho.vercel.app/api');
 
   function checkout(rid) {
     const r = room(rid);
@@ -1192,12 +1242,21 @@ export function initStayPilot() {
     switchMode(modeFromPath(window.location.pathname), false);
   };
 
+  const onFocus = () => {
+    syncFromServer();
+  };
+
   window.addEventListener('storage', onStorage);
   window.addEventListener('popstate', onPopState);
+  window.addEventListener('focus', onFocus);
   render();
+  syncFromServer();
+  const syncTimer = setInterval(syncFromServer, 5000);
 
   return () => {
     window.removeEventListener('storage', onStorage);
     window.removeEventListener('popstate', onPopState);
+    window.removeEventListener('focus', onFocus);
+    clearInterval(syncTimer);
   };
 }
