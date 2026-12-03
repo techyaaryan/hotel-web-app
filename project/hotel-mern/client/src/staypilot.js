@@ -789,7 +789,7 @@ export function initStayPilot() {
     if (!pages.includes(adminPage)) adminPage = 'Dashboard';
     $('app').innerHTML = `<div class="admin"><aside class="sidebar"><div class="brand">staymatch.</div><div class="eyebrow">ADMIN WORKSPACE</div>${pages
       .map((p, i) => `<button class="${p === adminPage ? 'active' : ''}" onclick="adminGo('${p}')">${['▦', '▤', '▣', '▧'][i]} &nbsp; ${p}</button>`)
-      .join('')}</aside><section><header class="adminheader"><span class="muted">Workspace / ${adminPage}</span><span>◉ &nbsp; ${esc(adminProfile?.name || 'Administrator')}</span></header><main class="admincontent"><div class="heading"><div><h1>${adminPage === 'Dashboard' ? 'Dashboard overview' : adminPage}</h1><div class="muted">${adminPage === 'Dashboard' ? 'Monitor your hotel booking operations.' : 'Manage your ' + adminPage.toLowerCase() + ' from one place.'}</div></div>${['Hotels', 'Rooms'].includes(adminPage) ? `<button class="primary" onclick="editRecord('${adminPage.toLowerCase()}')">＋ Add ${adminPage === 'Hotels' ? 'hotel' : 'room'}</button>` : ''}</div><div id="adminSection"></div></main></section></div>`;
+      .join('')}</aside><section><header class="adminheader"><span class="muted">Workspace / ${adminPage}</span><div class="actions"><span>◉ &nbsp; ${esc(adminProfile?.name || 'Administrator')}</span><button onclick="adminSignOut()">Log out</button></div></header><main class="admincontent"><div class="heading"><div><h1>${adminPage === 'Dashboard' ? 'Dashboard overview' : adminPage}</h1><div class="muted">${adminPage === 'Dashboard' ? 'Monitor your hotel booking operations.' : 'Manage your ' + adminPage.toLowerCase() + ' from one place.'}</div></div>${['Hotels', 'Rooms'].includes(adminPage) ? `<button class="primary" onclick="editRecord('${adminPage.toLowerCase()}')">＋ Add ${adminPage === 'Hotels' ? 'hotel' : 'room'}</button>` : ''}</div><div id="adminSection"></div></main></section></div>`;
 
     if (adminPage === 'Dashboard') {
       const stats = [
@@ -1118,7 +1118,7 @@ export function initStayPilot() {
 
   function adminSignOut() {
     adminProfile = null;
-    renderAdmin();
+    switchMode('adminLogin');
   }
 
   Object.assign(window, {
