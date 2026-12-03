@@ -522,7 +522,8 @@ export function initStayPilot() {
     );
   }
 
-  const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+  const isLocalHost = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const apiBase = import.meta.env.VITE_API_URL || (isLocalHost ? 'http://localhost:5001/api' : 'https://hotel-web-app-rho.vercel.app/api');
 
   function checkout(rid) {
     const r = room(rid);
