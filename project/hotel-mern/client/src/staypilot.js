@@ -192,6 +192,20 @@ export function initStayPilot() {
         bookings: Array.isArray(data.bookings) ? data.bookings : db.bookings,
         users: Array.isArray(data.users) && data.users.length ? data.users : db.users,
       };
+      next.hotels.forEach((h) => {
+        if (h.status === 'Active' && !next.rooms.some((r) => r.hotel === h.id)) {
+          next.rooms.push({
+            id: id('R'),
+            hotel: h.id,
+            type: 'Deluxe room',
+            inventory: 5,
+            price: Number(h.price) || 2500,
+            capacity: 2,
+            photos: [fallbackRoomPhoto],
+            status: 'Available',
+          });
+        }
+      });
       const prevSig = JSON.stringify([db.hotels, db.rooms, db.bookings, db.users]);
       const nextSig = JSON.stringify([next.hotels, next.rooms, next.bookings, next.users]);
       if (prevSig !== nextSig && !$('dialog')?.open) {
