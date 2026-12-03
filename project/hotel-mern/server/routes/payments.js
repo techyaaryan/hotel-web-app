@@ -4,8 +4,8 @@ const crypto = require('crypto');
 const router = express.Router();
 
 function getRazorpayAuth() {
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  const keyId = process.env.RAZORPAY_KEY_ID?.trim();
+  const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
   if (!keyId || !keySecret) {
     throw new Error('Razorpay API keys are not configured on the server.');
   }
@@ -14,7 +14,7 @@ function getRazorpayAuth() {
 }
 
 router.get('/key', (req, res) => {
-  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keyId = process.env.RAZORPAY_KEY_ID?.trim();
   if (!keyId) {
     return res.status(500).json({ error: 'Razorpay Key ID is not configured.' });
   }
