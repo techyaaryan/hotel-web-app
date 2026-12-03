@@ -209,7 +209,11 @@ export function initStayPilot() {
       const prevSig = JSON.stringify([db.hotels, db.rooms, db.bookings, db.users]);
       const nextSig = JSON.stringify([next.hotels, next.rooms, next.bookings, next.users]);
       const activeTag = document.activeElement?.tagName;
-      const isEditing = $('dialog')?.open || ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeTag) || !['customer', 'admin'].includes(mode);
+      const isEditing =
+        $('dialog')?.open ||
+        ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeTag) ||
+        !!document.activeElement?.closest?.('form') ||
+        !['customer', 'admin'].includes(mode);
       if (prevSig !== nextSig && !isEditing) {
         commit(next, false);
         render();
@@ -1268,8 +1272,13 @@ export function initStayPilot() {
     if (e.key === key && e.newValue) {
       try {
         db = JSON.parse(e.newValue);
-        closeDialog();
-        render();
+        const activeTag = document.activeElement?.tagName;
+        const isEditing =
+          $('dialog')?.open ||
+          ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeTag) ||
+          !!document.activeElement?.closest?.('form') ||
+          !['customer', 'admin'].includes(mode);
+        if (!isEditing) render();
       } catch {
         // ignore storage parse error
       }
@@ -1280,21 +1289,13 @@ export function initStayPilot() {
     switchMode(modeFromPath(window.location.pathname), false);
   };
 
-  const onFocus = () => {
-    syncFromServer();
-  };
-
   window.addEventListener('storage', onStorage);
   window.addEventListener('popstate', onPopState);
-  window.addEventListener('focus', onFocus);
   render();
   syncFromServer();
-  const syncTimer = setInterval(syncFromServer, 5000);
 
   return () => {
     window.removeEventListener('storage', onStorage);
     window.removeEventListener('popstate', onPopState);
-    window.removeEventListener('focus', onFocus);
-    clearInterval(syncTimer);
   };
 }
