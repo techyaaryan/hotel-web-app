@@ -209,10 +209,12 @@ export function initStayPilot() {
       const prevSig = JSON.stringify([db.hotels, db.rooms, db.bookings, db.users]);
       const nextSig = JSON.stringify([next.hotels, next.rooms, next.bookings, next.users]);
       const activeTag = document.activeElement?.tagName;
-      const isEditing = $('dialog')?.open || ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeTag);
+      const isEditing = $('dialog')?.open || ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeTag) || !['customer', 'admin'].includes(mode);
       if (prevSig !== nextSig && !isEditing) {
         commit(next, false);
         render();
+      } else if (prevSig !== nextSig) {
+        commit(next, false);
       }
     } catch {
       // ignore offline/network errors
