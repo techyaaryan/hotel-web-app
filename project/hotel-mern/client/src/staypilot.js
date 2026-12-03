@@ -174,6 +174,7 @@ export function initStayPilot() {
     customer: '/user',
     admin: '/admin',
     userLogin: '/user/login',
+    userSignup: '/user/signup',
     adminLogin: '/admin/login',
   };
 
@@ -181,6 +182,7 @@ export function initStayPilot() {
     const p = (path || '/').toLowerCase().replace(/\/+$/, '') || '/';
     if (p === '/admin/login') return 'adminLogin';
     if (p === '/admin') return 'admin';
+    if (p === '/user/signup') return 'userSignup';
     if (p === '/user/login') return 'userLogin';
     return 'customer';
   }
@@ -294,7 +296,7 @@ export function initStayPilot() {
     if (!$('app')) return;
     if (mode === 'customer') renderCustomer();
     else if (mode === 'admin') renderAdmin();
-    else renderLogin(mode === 'adminLogin');
+    else renderLogin(mode === 'adminLogin', mode === 'userSignup');
   }
 
   function customerView(p) {
@@ -387,7 +389,7 @@ export function initStayPilot() {
     const hotelCard = (h, i, showTag = true) =>
       `<article class="hotel" style="cursor:pointer" onclick="detail('${h.id}')"><div class="photo">${photoMarkup(h.photos?.[0])}${showTag ? `<span class="tag">${filters.sort === 'Recommended' && i === 0 ? 'Top match' : fromPrice(h) < 4000 ? 'Best value' : h.stars === 5 ? 'Premium stay' : 'Guest favourite'}</span>` : `<span class="tag">✧ Recommended</span>`}<button class="heart" onclick="event.stopPropagation();saveHotel('${h.id}')" aria-label="Save hotel">${db.saved.includes(h.id) ? '♥' : '♡'}</button></div><div class="info"><div class="rating">★ ${h.rating.toFixed(1)} · ${h.stars}-star ${esc(h.type)}</div><h3>${esc(h.name)}</h3><div class="muted">⌖ ${esc(h.location)}</div><div class="amenities">${h.amenities.map((a) => `<span>${esc(a)}</span>`).join('')}</div><div class="reason">✓ ${h.rating >= 4.5 ? 'Highly rated by guests.' : 'Matches your selected filters.'} ${fromPrice(h) < 4000 ? 'Great nightly value.' : ''}</div><div class="price"><div><strong>${money(fromPrice(h))}</strong><small> / night</small></div><button onclick="event.stopPropagation();detail('${h.id}')">View stay</button></div><label class="muted" onclick="event.stopPropagation()"><input type="checkbox" ${compare.has(h.id) ? 'checked' : ''} onchange="toggleCompare('${h.id}')"> Add to compare</label></div></article>`;
 
-    $('app').innerHTML = `<header class="topnav"><a class="brand" href="#" onclick="customerView('explore');return false">staymatch<span>.</span></a><div class="navlinks"><button class="link ${customerPage === 'explore' ? 'active' : ''}" onclick="customerView('explore')">Explore</button><button class="link ${customerPage === 'saved' ? 'active' : ''}" onclick="customerView('saved')">♡ Saved (${db.saved.length})</button><button class="link ${customerPage === 'trips' ? 'active' : ''}" onclick="customerView('trips')">My trips</button></div><div class="actions">${currentUser ? `<span class="status">${currentUser.is_premier ? '👑 Premier' : '★ Member'} · ${currentUser.rewardPoints} pts</span>` : ''}<button class="primary" onclick="${profile ? 'userSignOut()' : "switchMode('userLogin')"}">${profile ? 'Sign out' : 'Sign in'}</button></div></header><section class="hero"><div class="eyebrow">The art of staying well</div><h1>Somewhere wonderful<br>is waiting for you.</h1><p>Discover exceptional stays, thoughtfully selected for your next journey.</p></section><form class="searchbar" onsubmit="searchSubmit(event)"><label><small>Destination</small><input name="destination" value="${esc(search.destination)}" placeholder="City or hotel"></label><label><small>Check-in</small><input type="date" name="checkin" min="${dateToday()}" value="${search.checkin}"></label><label><small>Check-out</small><input type="date" name="checkout" min="${dateToday()}" value="${search.checkout}"></label><label><small>Guests</small><select name="guests">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}" ${n === search.guests ? 'selected' : ''}>${n} guest${n === 1 ? '' : 's'}</option>`).join('')}</select></label><label><small>Rooms</small><select name="rooms">${[1, 2, 3, 4].map((n) => `<option ${n === search.rooms ? 'selected' : ''}>${n}</option>`).join('')}</select></label><button class="primary">Search stays</button></form><main class="wrap"><div class="heading"><div><small>Explore / ${esc(search.destination || 'All destinations')}</small><h2>${customerPage === 'saved' ? 'Your saved stays' : customerPage === 'trips' ? 'Your trips' : 'Find your perfect stay'}</h2><span class="muted">${customerPage === 'trips' ? myBookings.length + ' reservations' : list.length + ' matching properties'}</span></div>${customerPage === 'trips' ? '' : `<select aria-label="Sort hotels" onchange="setFilter('sort',this.value)">${['Recommended', 'Price: low to high', 'Price: high to low', 'Guest rating'].map((x) => `<option ${x === filters.sort ? 'selected' : ''}>${x}</option>`).join('')}</select>`}</div>${
+    $('app').innerHTML = `<header class="topnav"><a class="brand" href="#" onclick="customerView('explore');return false">staymatch<span>.</span></a><div class="navlinks"><button class="link ${customerPage === 'explore' ? 'active' : ''}" onclick="customerView('explore')">Explore</button><button class="link ${customerPage === 'saved' ? 'active' : ''}" onclick="customerView('saved')">♡ Saved (${db.saved.length})</button><button class="link ${customerPage === 'trips' ? 'active' : ''}" onclick="customerView('trips')">My trips</button></div><div class="actions">${currentUser ? `<span class="status">${currentUser.is_premier ? '👑 Premier' : '★ Member'} · ${currentUser.rewardPoints} pts</span>` : `<button onclick="switchMode('userSignup')">Sign up</button>`}<button class="primary" onclick="${profile ? 'userSignOut()' : "switchMode('userLogin')"}">${profile ? 'Sign out' : 'Sign in'}</button></div></header><section class="hero"><div class="eyebrow">The art of staying well</div><h1>Somewhere wonderful<br>is waiting for you.</h1><p>Discover exceptional stays, thoughtfully selected for your next journey.</p></section><form class="searchbar" onsubmit="searchSubmit(event)"><label><small>Destination</small><input name="destination" value="${esc(search.destination)}" placeholder="City or hotel"></label><label><small>Check-in</small><input type="date" name="checkin" min="${dateToday()}" value="${search.checkin}"></label><label><small>Check-out</small><input type="date" name="checkout" min="${dateToday()}" value="${search.checkout}"></label><label><small>Guests</small><select name="guests">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}" ${n === search.guests ? 'selected' : ''}>${n} guest${n === 1 ? '' : 's'}</option>`).join('')}</select></label><label><small>Rooms</small><select name="rooms">${[1, 2, 3, 4].map((n) => `<option ${n === search.rooms ? 'selected' : ''}>${n}</option>`).join('')}</select></label><button class="primary">Search stays</button></form><main class="wrap"><div class="heading"><div><small>Explore / ${esc(search.destination || 'All destinations')}</small><h2>${customerPage === 'saved' ? 'Your saved stays' : customerPage === 'trips' ? 'Your trips' : 'Find your perfect stay'}</h2><span class="muted">${customerPage === 'trips' ? myBookings.length + ' reservations' : list.length + ' matching properties'}</span></div>${customerPage === 'trips' ? '' : `<select aria-label="Sort hotels" onchange="setFilter('sort',this.value)">${['Recommended', 'Price: low to high', 'Price: high to low', 'Guest rating'].map((x) => `<option ${x === filters.sort ? 'selected' : ''}>${x}</option>`).join('')}</select>`}</div>${
       customerPage === 'trips'
         ? myBookings
             .map(
@@ -687,7 +689,7 @@ export function initStayPilot() {
               if (change((d) => recordBookingWithRewards(d, booking))) {
                 renderCustomer();
                 show(
-                  `<h2>Payment successful ✓</h2><p>Reference: <b>${esc(booking.id)}</b></p><p>Payment ID: <b>${esc(booking.paymentId)}</b></p><p>Status: <b>Confirmed</b> (${esc(booking.paymentStatus)}) · <b>+${booking.earnedPoints} Reward Points earned!</b></p><button class="primary" onclick="closeDialog();customerView('trips')">View my trips</button>`
+                  `<h2>Payment successful ✓</h2><p>Reference: <b>${esc(booking.id)}</b></p><p>Payment ID: <b>${esc(booking.paymentId)}</b></p><p>Status: <b>Confirmed</b> (${esc(booking.paymentStatus)}) · <b>+${booking.earnedPoints} Reward Points earned!</b></p><div class="actions"><button onclick="downloadInvoicePDF('${booking.id}')">Download PDF Invoice</button><button class="primary" onclick="closeDialog();customerView('trips')">View my trips</button></div>`
                 );
               }
             } catch (err) {
@@ -712,7 +714,7 @@ export function initStayPilot() {
     if (change((d) => recordBookingWithRewards(d, booking))) {
       renderCustomer();
       show(
-        `<h2>Reservation requested ✓</h2><p>Reference: ${esc(booking.id)}</p><p>Payment option: <b>${esc(booking.paymentMethod)}</b> · <b>+${booking.earnedPoints} Reward Points earned!</b></p><p>Your request is visible in the admin booking dashboard. Status: Pending.</p><button class="primary" onclick="closeDialog();customerView('trips')">View my trips</button>`
+        `<h2>Reservation requested ✓</h2><p>Reference: ${esc(booking.id)}</p><p>Payment option: <b>${esc(booking.paymentMethod)}</b> · <b>+${booking.earnedPoints} Reward Points earned!</b></p><p>Your request is visible in the admin booking dashboard. Status: Pending.</p><div class="actions"><button onclick="downloadInvoicePDF('${booking.id}')">Download PDF Invoice</button><button class="primary" onclick="closeDialog();customerView('trips')">View my trips</button></div>`
       );
     }
   }
@@ -720,6 +722,15 @@ export function initStayPilot() {
   function cancelBooking(bid) {
     if (!confirm('Cancel this reservation?')) return;
     if (change((d) => { d.bookings.find((b) => b.id === bid).status = 'Cancelled'; })) render();
+  }
+
+  function downloadInvoicePDF(bid) {
+    const b = db.bookings.find((x) => x.id === bid);
+    if (!b) return;
+    const win = window.open('', '_blank', 'width=720,height=600');
+    if (!win) return alert('Please allow pop-ups to download the PDF invoice.');
+    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>StayMatch-Invoice-${esc(b.id)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;padding:40px;color:#20352e;max-width:600px;margin:auto}h1{color:#17634d;margin:0 0 4px}small{color:#687b71}.box{border:1px solid #dfe6df;border-radius:12px;padding:24px;margin-top:24px}.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eef2ee}.row:last-child{border-bottom:0;font-size:18px;font-weight:700}@media print{button{display:none}}</style></head><body><h1>staymatch.</h1><small>Booking Invoice</small><div class="box"><div class="row"><span>Booking ID</span><strong>${esc(b.id)}</strong></div>${b.paymentId ? `<div class="row"><span>Payment ID</span><strong>${esc(b.paymentId)}</strong></div>` : ''}<div class="row"><span>Guest Name</span><strong>${esc(b.guest)}</strong></div><div class="row"><span>Amount Paid</span><strong>${money(b.total)}</strong></div></div><p style="margin-top:24px"><button onclick="window.print()">Save / Print PDF</button></p><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
+    win.document.close();
   }
 
   function userSignOut() {
@@ -1057,11 +1068,11 @@ export function initStayPilot() {
     }
   }
 
-  function renderLogin(admin) {
-    $('app').innerHTML = `<main class="login"><section class="loginaside"><div class="brand">staymatch.</div><div class="eyebrow">${admin ? 'ADMIN WORKSPACE' : 'YOUR NEXT JOURNEY'}</div><h1>${admin ? 'Manage every stay with confidence.' : 'Your favourite stays, all in one place.'}</h1><p>${admin ? 'Manage hotel listings, room inventory and reservations.' : 'Save properties and keep your upcoming trips together.'}</p><button style="align-self:flex-start" onclick="switchMode('${admin ? 'admin' : 'customer'}')">← ${admin ? 'Back to admin panel' : 'Continue exploring'}</button></section><section class="loginbody"><div class="loginform"><small>${admin ? 'ADMINISTRATOR ACCESS' : 'CUSTOMER ACCOUNT'}</small><h1>${admin ? 'Admin sign in' : 'Welcome back'}</h1><p class="muted">${admin ? 'Sign in to your management workspace.' : 'Sign in to personalize your stay.'}</p><form onsubmit="loginSubmit(event,${admin})"><label>${admin ? 'Admin email' : 'Email address'}<input name="email" type="email" required placeholder="${admin ? 'admin@staymatch.com' : 'you@example.com'}" autocomplete="email"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter your password"></label><label style="font-weight:400"><input type="checkbox" onchange="this.form.password.type=this.checked?'text':'password'"> Show password</label><button class="primary">${admin ? 'Sign in as administrator' : 'Sign in'}</button><button type="button" class="link" onclick="switchMode('${admin ? 'admin' : 'customer'}')">Skip sign in</button></form></div></section></main>`;
+  function renderLogin(admin, signup = false) {
+    $('app').innerHTML = `<main class="login"><section class="loginaside"><div class="brand">staymatch.</div><div class="eyebrow">${admin ? 'ADMIN WORKSPACE' : 'YOUR NEXT JOURNEY'}</div><h1>${admin ? 'Manage every stay with confidence.' : signup ? 'Start your journey with StayMatch.' : 'Your favourite stays, all in one place.'}</h1><p>${admin ? 'Manage hotel listings, room inventory and reservations.' : 'Save properties, earn reward points, and keep your upcoming trips together.'}</p><button style="align-self:flex-start" onclick="switchMode('${admin ? 'admin' : 'customer'}')">← ${admin ? 'Back to admin panel' : 'Continue exploring'}</button></section><section class="loginbody"><div class="loginform"><small>${admin ? 'ADMINISTRATOR ACCESS' : 'CUSTOMER ACCOUNT'}</small><h1>${admin ? 'Admin sign in' : signup ? 'Create account' : 'Welcome back'}</h1><p class="muted">${admin ? 'Sign in to your management workspace.' : signup ? 'Sign up to book stays and earn reward points.' : 'Sign in to personalize your stay.'}</p><form onsubmit="loginSubmit(event,${admin},${signup})">${signup ? `<label>Full name<input name="name" required placeholder="Your full name" autocomplete="name"></label>` : ''}<label>${admin ? 'Admin email' : 'Email address'}<input name="email" type="email" required placeholder="${admin ? 'admin@staymatch.com' : 'you@example.com'}" autocomplete="email"></label><label>Password<input name="password" type="password" required autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="${signup ? 'Create a password' : 'Enter your password'}"></label><label style="font-weight:400"><input type="checkbox" onchange="this.form.password.type=this.checked?'text':'password'"> Show password</label><button class="primary">${admin ? 'Sign in as administrator' : signup ? 'Create account' : 'Sign in'}</button>${!admin ? `<button type="button" onclick="switchMode('${signup ? 'userLogin' : 'userSignup'}')">${signup ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}</button>` : ''}<button type="button" class="link" onclick="switchMode('${admin ? 'admin' : 'customer'}')">Skip sign in</button></form></div></section></main>`;
   }
 
-  function loginSubmit(e, admin) {
+  function loginSubmit(e, admin, signup = false) {
     e.preventDefault();
     const f = e.currentTarget;
     const email = f.email.value.trim().toLowerCase();
@@ -1075,15 +1086,13 @@ export function initStayPilot() {
     }
 
     const existing = db.users.find((u) => u.email === email);
-    if (existing) {
-      if (existing.password && existing.password !== password) {
-        return alert('Invalid email or password.');
+    if (signup) {
+      if (existing) {
+        return alert('An account with this email already exists. Please sign in.');
       }
-      profile = { email: existing.email, name: existing.name };
-    } else {
       const newUser = {
         id: id('U'),
-        name: email.split('@')[0],
+        name: f.name?.value.trim() || email.split('@')[0],
         email,
         password,
         phone: '',
@@ -1094,7 +1103,16 @@ export function initStayPilot() {
       };
       change((d) => d.users.push(newUser));
       profile = { email: newUser.email, name: newUser.name };
+      return switchMode('customer');
     }
+
+    if (!existing) {
+      return alert('No account found with this email. Please sign up first.');
+    }
+    if (existing.password && existing.password !== password) {
+      return alert('Invalid email or password.');
+    }
+    profile = { email: existing.email, name: existing.name };
     switchMode('customer');
   }
 
@@ -1133,6 +1151,7 @@ export function initStayPilot() {
     updateTotal,
     submitBooking,
     cancelBooking,
+    downloadInvoicePDF,
     userSignOut,
     adminGo,
     setAdminQuery: (v) => {
