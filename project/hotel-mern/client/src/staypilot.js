@@ -252,8 +252,10 @@ export function initStayPilot() {
   let query = '';
   let statusFilter = 'All';
   let filterOpen = false;
+  const maxPrice = () => Math.max(15000, ...db.rooms.map((r) => r.price), ...db.hotels.map((h) => h.price));
   let search = { destination: 'Goa, India', checkin: '', checkout: '', guests: 2, rooms: 1 };
-  let filters = { budget: 15000, stars: 0, amenities: [], category: 'All stays', sort: 'Recommended' };
+  let customBudget = false;
+  let filters = { budget: maxPrice(), stars: 0, amenities: [], category: 'All stays', sort: 'Recommended' };
 
   const hotel = (id) => db.hotels.find((h) => h.id === id);
   const room = (id) => db.rooms.find((r) => r.id === id);
@@ -358,6 +360,7 @@ export function initStayPilot() {
   }
 
   function setFilter(k, v) {
+    if (k === 'budget') customBudget = true;
     filters[k] = v;
     renderCustomer();
   }
@@ -368,7 +371,8 @@ export function initStayPilot() {
   }
 
   function resetFilters() {
-    filters = { budget: Math.max(15000, ...db.rooms.map((r) => r.price)), stars: 0, amenities: [], category: 'All stays', sort: 'Recommended' };
+    customBudget = false;
+    filters = { budget: maxPrice(), stars: 0, amenities: [], category: 'All stays', sort: 'Recommended' };
     renderCustomer();
   }
 
@@ -430,7 +434,8 @@ export function initStayPilot() {
         ? b.rating - a.rating
         : score(b) - score(a)
     );
-    const max = Math.max(15000, ...db.rooms.map((r) => r.price), filters.budget);
+    const max = Math.max(maxPrice(), filters.budget);
+    if (!customBudget) filters.budget = max;
     const categories = ['All stays', ...types, 'Budget stays', 'Luxury'];
     if (!['explore', 'saved', 'trips'].includes(customerPage)) customerPage = 'explore';
     const myBookings = db.bookings.filter((b) => b.source === 'customer' && (!profile || b.email === profile.email));
@@ -1068,6 +1073,18 @@ export function initStayPilot() {
         const i = d[kind].findIndex((x) => x.id === rid);
         if (i < 0) d[kind].push(record);
         else d[kind][i] = record;
+        if (isHotel && !d.rooms.some((r) => r.hotel === record.id)) {
+          d.rooms.push({
+            id: id('R'),
+            hotel: record.id,
+            type: 'Deluxe room',
+            inventory: 5,
+            price: record.price,
+            capacity: 2,
+            photos: [fallbackRoomPhoto],
+            status: 'Available',
+          });
+        }
       })
     ) {
       closeDialog();
